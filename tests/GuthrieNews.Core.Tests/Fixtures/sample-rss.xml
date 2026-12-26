@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Guthrie News Page</title>
+    <item>
+      <title>Guthrie council approves downtown lighting</title>
+      <link>https://guthrienewspage.com/guthrie-council-approves-downtown-lighting/</link>
+      <description><![CDATA[The Guthrie City Council approved new downtown lighting on Monday evening.]]></description>
+      <pubDate>Fri, 25 Dec 2026 23:15:35 +0000</pubDate>
+      <category>Headlines</category>
+    </item>
+    <item>
+      <title>Obituary: Jane Example</title>
+      <link>https://guthrienewspage.com/obituary-jane-example/</link>
+      <description>Jane Example of Guthrie passed away.</description>
+      <pubDate>Thu, 24 Dec 2026 16:00:00 +0000</pubDate>
+      <category>Obituary</category>
+    </item>
+  </channel>
+</rss>

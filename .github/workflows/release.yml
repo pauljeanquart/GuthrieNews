@@ -1,0 +1,172 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to stamp on the APK (for example 1.0.0). Leave blank to use the tag or 0.0.0."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=""
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ github.event.inputs.version }}" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          elif [[ "${{ github.event_name }}" == "release" ]]; then
+            VERSION="${{ github.event.release.tag_name }}"
+            VERSION="${VERSION#v}"
+          else
+            VERSION="0.0.0"
+          fi
+          VERSION="${VERSION#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${VERSION}"
+          MAJOR="${MAJOR:-0}"
+          MINOR="${MINOR:-0}"
+          PATCH="${PATCH%%[^0-9]*}"
+          PATCH="${PATCH:-0}"
+          VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+          if [[ "$VERSION_CODE" -lt 1 ]]; then
+            VERSION_CODE=1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Using version ${VERSION} (${VERSION_CODE})"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Prepare signing keystore
+        id: signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/guthrinews-release.keystore"
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "alias=${ANDROID_KEY_ALIAS}" >> "$GITHUB_OUTPUT"
+            echo "store_pass=${ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_OUTPUT"
+            echo "key_pass=${ANDROID_KEY_PASSWORD}" >> "$GITHUB_OUTPUT"
+            echo "Using repository release keystore secrets."
+          else
+            echo "Release secrets are not configured; generating an ephemeral installable keystore."
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -alias guthrinews \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass guthrinews -keypass guthrinews \
+              -dname "CN=GuthrieNews, OU=Release, O=pauljeanquart, L=Guthrie, ST=OK, C=US"
+            echo "alias=guthrinews" >> "$GITHUB_OUTPUT"
+            echo "store_pass=guthrinews" >> "$GITHUB_OUTPUT"
+            echo "key_pass=guthrinews" >> "$GITHUB_OUTPUT"
+          fi
+          echo "keystore=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed Release APK
+        run: >
+          dotnet build src/GuthrieNews/GuthrieNews.csproj
+          -f net10.0-android
+          -c Release
+          -p:AndroidPackageFormat=apk
+          -p:ApplicationDisplayVersion=${{ steps.version.outputs.version }}
+          -p:ApplicationVersion=${{ steps.version.outputs.version_code }}
+          -p:AndroidKeyStore=true
+          -p:AndroidSigningKeyStore=${{ steps.signing.outputs.keystore }}
+          -p:AndroidSigningKeyAlias=${{ steps.signing.outputs.alias }}
+          -p:AndroidSigningStorePass=${{ steps.signing.outputs.store_pass }}
+          -p:AndroidSigningKeyPass=${{ steps.signing.outputs.key_pass }}
+          -p:AndroidSdkDirectory=$ANDROID_HOME
+          -p:JavaSdkDirectory=$JAVA_HOME
+
+      - name: Collect APK
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_SRC=$(find src/GuthrieNews/bin/Release/net10.0-android -name "*-Signed.apk" | head -n 1)
+          if [[ -z "$APK_SRC" ]]; then
+            echo "Signed APK was not produced."
+            find src/GuthrieNews/bin/Release/net10.0-android -name "*.apk" || true
+            exit 1
+          fi
+          mkdir -p artifacts
+          APK_DEST="artifacts/GuthrieNews-${{ steps.version.outputs.version }}.apk"
+          cp "$APK_SRC" "$APK_DEST"
+          echo "path=${APK_DEST}" >> "$GITHUB_OUTPUT"
+          ls -l "$APK_DEST"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GuthrieNews-${{ steps.version.outputs.version }}
+          path: artifacts/GuthrieNews-${{ steps.version.outputs.version }}.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release if needed
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+          else
+            gh release create "$TAG" --title "GuthrieNews ${{ steps.version.outputs.version }}" --notes "Installable Android APK for GuthrieNews ${{ steps.version.outputs.version }}."
+          fi
+
+      - name: Upload APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            TAG="${{ github.event.release.tag_name }}"
+          else
+            TAG="${{ steps.version.outputs.tag }}"
+          fi
+          gh release upload "$TAG" "artifacts/GuthrieNews-${{ steps.version.outputs.version }}.apk" --clobber
