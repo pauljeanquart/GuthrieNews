@@ -1,4 +1,3 @@
-using GuthrieNews.Converters;
 using GuthrieNews.Core.Models;
 using GuthrieNews.Core.Services;
 using GuthrieNews.ViewModels;
@@ -11,21 +10,9 @@ public partial class MainPage : ContentPage
 
     public MainPage(NewsAggregator aggregator)
     {
-        Resources.Add("LastDayBackground", new BoolToColorConverter(
-            lightTrue: Color.FromArgb("#1B3A4B"),
-            darkTrue: Color.FromArgb("#C4A35A"),
-            lightFalse: Color.FromArgb("#E7DDD0"),
-            darkFalse: Color.FromArgb("#2A3A42")));
-        Resources.Add("LastDayText", new BoolToColorConverter(
-            lightTrue: Colors.White,
-            darkTrue: Color.FromArgb("#1B2428"),
-            lightFalse: Color.FromArgb("#1B2428"),
-            darkFalse: Color.FromArgb("#F3EEE4")));
-        Resources.Add("StatusColor", new BoolToColorConverter(
-            lightTrue: Color.FromArgb("#2E7D4F"),
-            darkTrue: Color.FromArgb("#7DCEA0"),
-            lightFalse: Color.FromArgb("#B23A48"),
-            darkFalse: Color.FromArgb("#F0A3AB")));
+        // Converters referenced by StaticResource must live in MainPage.xaml.
+        // Adding them here before InitializeComponent is discarded when the
+        // generated XAML assigns a new page ResourceDictionary.
         InitializeComponent();
 
         _viewModel = new MainViewModel(aggregator);

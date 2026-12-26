@@ -104,9 +104,9 @@ jobs:
           fi
           echo "keystore=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
 
-      - name: Build signed Release APK
+      - name: Publish signed Release APK
         run: >
-          dotnet build src/GuthrieNews/GuthrieNews.csproj
+          dotnet publish src/GuthrieNews/GuthrieNews.csproj
           -f net10.0-android
           -c Release
           -p:AndroidPackageFormat=apk
@@ -136,6 +136,19 @@ jobs:
           cp "$APK_SRC" "$APK_DEST"
           echo "path=${APK_DEST}" >> "$GITHUB_OUTPUT"
           ls -l "$APK_DEST"
+
+      - name: Verify Release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="artifacts/GuthrieNews-${{ steps.version.outputs.version }}.apk"
+          APKSIGNER=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)
+          AAPT2=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
+          "$APKSIGNER" verify --verbose "$APK"
+          "$AAPT2" dump badging "$APK" | head -n 20
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libmonodroid.so|lib/arm64-v8a/libassembly-store.so|classes.dex|AndroidManifest.xml'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libmonodroid.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libassembly-store.so'
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

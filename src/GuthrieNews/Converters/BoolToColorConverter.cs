@@ -4,17 +4,21 @@ namespace GuthrieNews.Converters;
 
 public sealed class BoolToColorConverter : IValueConverter
 {
-    private readonly Color _lightTrue;
-    private readonly Color _darkTrue;
-    private readonly Color _lightFalse;
-    private readonly Color _darkFalse;
+    public Color LightTrue { get; set; } = Colors.Transparent;
+    public Color DarkTrue { get; set; } = Colors.Transparent;
+    public Color LightFalse { get; set; } = Colors.Transparent;
+    public Color DarkFalse { get; set; } = Colors.Transparent;
+
+    public BoolToColorConverter()
+    {
+    }
 
     public BoolToColorConverter(Color lightTrue, Color darkTrue, Color lightFalse, Color darkFalse)
     {
-        _lightTrue = lightTrue;
-        _darkTrue = darkTrue;
-        _lightFalse = lightFalse;
-        _darkFalse = darkFalse;
+        LightTrue = lightTrue;
+        DarkTrue = darkTrue;
+        LightFalse = lightFalse;
+        DarkFalse = darkFalse;
     }
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -23,10 +27,10 @@ public sealed class BoolToColorConverter : IValueConverter
         var dark = Application.Current?.RequestedTheme == AppTheme.Dark;
         if (flag)
         {
-            return dark ? _darkTrue : _lightTrue;
+            return dark ? DarkTrue : LightTrue;
         }
 
-        return dark ? _darkFalse : _lightFalse;
+        return dark ? DarkFalse : LightFalse;
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>

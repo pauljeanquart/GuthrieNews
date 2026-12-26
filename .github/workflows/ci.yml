@@ -37,18 +37,36 @@ jobs:
       - name: Test
         run: dotnet test tests/GuthrieNews.Core.Tests/GuthrieNews.Core.Tests.csproj -c Release --no-restore --verbosity normal
 
-      - name: Build Android Release APK
+      - name: Publish Android Release APK
         run: >
-          dotnet build src/GuthrieNews/GuthrieNews.csproj
+          dotnet publish src/GuthrieNews/GuthrieNews.csproj
           -f net10.0-android
           -c Release
           -p:AndroidPackageFormat=apk
           -p:AndroidSdkDirectory=$ANDROID_HOME
           -p:JavaSdkDirectory=$JAVA_HOME
 
+      - name: Verify Release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find src/GuthrieNews/bin/Release/net10.0-android -name "*-Signed.apk" | head -n 1)
+          if [[ -z "$APK" ]]; then
+            echo "Signed APK was not produced."
+            find src/GuthrieNews/bin/Release/net10.0-android -name "*.apk" || true
+            exit 1
+          fi
+          APKSIGNER=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)
+          AAPT2=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
+          "$APKSIGNER" verify --verbose "$APK"
+          "$AAPT2" dump badging "$APK" | head -n 20
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libmonodroid.so|lib/arm64-v8a/libassembly-store.so|classes.dex|AndroidManifest.xml'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libmonodroid.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libassembly-store.so'
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: GuthrieNews-ci-apk
-          path: src/GuthrieNews/bin/Release/net10.0-android/*-Signed.apk
+          path: src/GuthrieNews/bin/Release/net10.0-android/**/*-Signed.apk
           if-no-files-found: error

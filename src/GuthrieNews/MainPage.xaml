@@ -9,6 +9,21 @@
     <ContentPage.Resources>
         <converters:InverseBoolConverter x:Key="InverseBool" />
         <converters:StringNotEmptyConverter x:Key="StringNotEmpty" />
+        <converters:BoolToColorConverter x:Key="LastDayBackground"
+                                         LightTrue="#1B3A4B"
+                                         DarkTrue="#C4A35A"
+                                         LightFalse="#E7DDD0"
+                                         DarkFalse="#2A3A42" />
+        <converters:BoolToColorConverter x:Key="LastDayText"
+                                         LightTrue="#FFFFFF"
+                                         DarkTrue="#1B2428"
+                                         LightFalse="#1B2428"
+                                         DarkFalse="#F3EEE4" />
+        <converters:BoolToColorConverter x:Key="StatusColor"
+                                         LightTrue="#2E7D4F"
+                                         DarkTrue="#7DCEA0"
+                                         LightFalse="#B23A48"
+                                         DarkFalse="#F0A3AB" />
     </ContentPage.Resources>
 
     <Grid MaximumWidthRequest="920"
