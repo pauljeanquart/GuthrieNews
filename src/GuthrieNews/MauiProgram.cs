@@ -19,7 +19,7 @@ public static class MauiProgram
 
         builder.Services.AddSingleton<IFeedClient>(_ => new HttpFeedClient());
         builder.Services.AddSingleton<NewsAggregator>();
-        builder.Services.AddSingleton<MainPage>();
+        builder.Services.AddTransient<MainPage>();
 
 #if DEBUG
         builder.Logging.AddDebug();

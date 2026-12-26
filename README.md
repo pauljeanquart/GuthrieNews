@@ -49,10 +49,10 @@ Requirements:
 ```bash
 dotnet workload install maui-android
 dotnet test tests/GuthrieNews.Core.Tests/GuthrieNews.Core.Tests.csproj
-dotnet build src/GuthrieNews/GuthrieNews.csproj -f net10.0-android -c Release -p:AndroidPackageFormat=apk
+dotnet publish src/GuthrieNews/GuthrieNews.csproj -f net10.0-android -c Release -p:AndroidPackageFormat=apk
 ```
 
-The Release APK is written under `src/GuthrieNews/bin/Release/net10.0-android/`.
+The Release APK is written under `src/GuthrieNews/bin/Release/net10.0-android/publish/`.
 
 On a connected device or emulator:
 
